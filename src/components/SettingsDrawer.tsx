@@ -22,10 +22,9 @@ interface SettingsDrawerProps {
 
 const DISPLAY_MODES: { value: DisplayMode; label: string }[] = [
   { value: 'standby', label: 'StandBy' },
+  { value: 'weather', label: 'Weather' },
+  { value: 'bubble', label: 'Bubble' },
   { value: 'gallery', label: 'Gallery' },
-  { value: 'minimal', label: 'OLED Clock' },
-  { value: 'editorial', label: 'Editorial' },
-  { value: 'horizon', label: 'Horizon' },
 ];
 
 const CATEGORIES: { value: SceneCategory; label: string }[] = [

@@ -1,4 +1,4 @@
-export type DisplayMode = 'standby' | 'gallery' | 'minimal' | 'editorial' | 'horizon';
+export type DisplayMode = 'standby' | 'weather' | 'bubble' | 'gallery';
 
 export type StandbyClockStyle = 'digital' | 'analog';
 

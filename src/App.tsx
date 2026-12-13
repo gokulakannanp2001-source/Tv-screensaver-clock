@@ -21,19 +21,24 @@ import {
 } from './types';
 import { ClockDisplay } from './components/ClockDisplay';
 import { StandbyView } from './components/StandbyView';
-import { ZenHorizonCanvas } from './components/ZenHorizonCanvas';
+import { WeatherStandbyView } from './components/WeatherStandbyView';
+import { BubbleClockView } from './components/BubbleClockView';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { findNextSpatialElement, type NavDirection } from './utils/spatialNav';
 
 const STORAGE_KEY = 'stillframe.tv.settings.v3';
-const MODE_ORDER: DisplayMode[] = ['standby', 'gallery', 'editorial', 'horizon', 'minimal'];
+const MODE_ORDER: DisplayMode[] = ['standby', 'weather', 'bubble', 'gallery'];
 
 function loadSettings(): ScreensaverSettings {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<ScreensaverSettings>;
-    return { ...DEFAULT_SETTINGS, ...parsed };
+    const merged = { ...DEFAULT_SETTINGS, ...parsed };
+    if (!MODE_ORDER.includes(merged.mode)) {
+      merged.mode = 'standby';
+    }
+    return merged;
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -166,9 +171,7 @@ export default function App() {
       paused ||
       settings.intervalSeconds === 0 ||
       scenes.length <= 1 ||
-      settings.mode === 'standby' ||
-      settings.mode === 'minimal' ||
-      settings.mode === 'horizon'
+      settings.mode !== 'gallery'
     ) {
       return;
     }
@@ -267,7 +270,11 @@ export default function App() {
     });
     if (added.length > 0) {
       setPersonalScenes((prev) => [...prev, ...added]);
-      setSettings((prev) => ({ ...prev, category: 'personal', mode: prev.mode === 'minimal' ? 'gallery' : prev.mode }));
+      setSettings((prev) => ({
+        ...prev,
+        category: 'personal',
+        mode: 'gallery',
+      }));
       setCurrentIndex(0);
     }
   }, []);
@@ -329,7 +336,7 @@ export default function App() {
           const activeEl = document.activeElement as HTMLElement | null;
           const isInsideHud = Boolean(activeEl && items.includes(activeEl));
 
-          if (isInsideHud || shelfOpen || settings.mode === 'standby' || settings.mode === 'minimal' || settings.mode === 'horizon') {
+          if (isInsideHud || shelfOpen || settings.mode !== 'gallery') {
             e.preventDefault();
             const direction: NavDirection =
               e.key === 'ArrowUp'
@@ -357,7 +364,7 @@ export default function App() {
         goPrev();
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        if (settings.mode === 'gallery' || settings.mode === 'editorial') {
+        if (settings.mode === 'gallery') {
           setShelfOpen(true);
         } else {
           setSettingsOpen(true);
@@ -409,7 +416,7 @@ export default function App() {
         : 'animate-kb-c'
     : '';
 
-  const showPhotographyMode = settings.mode === 'gallery' || settings.mode === 'editorial';
+  const showPhotographyMode = settings.mode === 'gallery';
 
   return (
     <main
@@ -431,6 +438,28 @@ export default function App() {
           showSeconds={settings.showSeconds}
           nightTint={settings.nightTint}
           clockStyle={settings.standbyClockStyle}
+          offsetX={pixelOffset.x}
+          offsetY={pixelOffset.y}
+        />
+      )}
+
+      {/* MODE 0B: Square Analog Clock + Namakkal Live Weather */}
+      {settings.mode === 'weather' && (
+        <WeatherStandbyView
+          now={now}
+          nightTint={settings.nightTint}
+          showSeconds={settings.showSeconds}
+          offsetX={pixelOffset.x}
+          offsetY={pixelOffset.y}
+        />
+      )}
+
+      {/* MODE 0C: Apple StandBy Bubble / Float Full-Screen Clock */}
+      {settings.mode === 'bubble' && (
+        <BubbleClockView
+          now={now}
+          use24Hour={settings.use24Hour}
+          nightTint={settings.nightTint}
           offsetX={pixelOffset.x}
           offsetY={pixelOffset.y}
         />
@@ -509,110 +538,6 @@ export default function App() {
         </div>
       )}
 
-      {/* MODE 2: OLED Minimal Clock */}
-      {settings.mode === 'minimal' && (
-        <div className="absolute inset-0 bg-[#000000] flex items-center justify-center px-6">
-          <ClockDisplay
-            now={now}
-            use24Hour={settings.use24Hour}
-            showSeconds={settings.showSeconds}
-            showDate={settings.showDate}
-            variant="minimal"
-            offsetX={pixelOffset.x * 1.4}
-            offsetY={pixelOffset.y * 1.4}
-          />
-        </div>
-      )}
-
-      {/* MODE 3: Editorial Split Frame (TV overscan-safe) */}
-      {settings.mode === 'editorial' && (
-        <div className="absolute inset-0 bg-[#000000] grid grid-cols-1 lg:grid-cols-12 items-center px-[5vw] py-[5vh] gap-10 lg:gap-16">
-          <div className="lg:col-span-5 flex flex-col justify-between space-y-12">
-            <div className="space-y-2.5">
-              <p className="font-display text-xl font-medium tracking-tight text-[#f4f3ef]/90">
-                Stillframe
-              </p>
-              <div className="h-px w-14 bg-[#e6b35a]/75" aria-hidden="true" />
-            </div>
-
-            <ClockDisplay
-              now={now}
-              use24Hour={settings.use24Hour}
-              showSeconds={settings.showSeconds}
-              showDate={settings.showDate}
-              variant="editorial"
-              offsetX={Math.round(pixelOffset.x * 0.5)}
-              offsetY={Math.round(pixelOffset.y * 0.5)}
-            />
-
-            {settings.showCaption && (
-              <div className="pt-7 border-t border-white/10 max-w-lg space-y-2.5">
-                <h2 className="font-display text-3xl md:text-4xl font-medium tracking-tight text-[#f4f3ef]">
-                  {activeScene.title}
-                </h2>
-                <p className="text-sm md:text-base text-[#f4f3ef]/65 flex items-center gap-2.5">
-                  <span>{activeScene.location}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="capitalize">{activeScene.collection}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums font-mono">
-                    {safeIndex + 1} / {scenes.length}
-                  </span>
-                </p>
-                <p className="text-base md:text-lg leading-relaxed text-[#f4f3ef]/75 pt-1">
-                  {activeScene.caption}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="lg:col-span-7 relative w-full aspect-video rounded-xl overflow-hidden bg-[#121215] border border-white/10 shadow-2xl">
-            {scenes.map((scene, idx) => {
-              const isActive = idx === safeIndex;
-              const isFailed = Boolean(failedImages[scene.id]);
-              return (
-                <div
-                  key={scene.id}
-                  aria-hidden={!isActive}
-                  className={`absolute inset-0 transition-opacity duration-[1400ms] ease-out ${
-                    isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                  }`}
-                  style={{ background: scene.fallbackGradient }}
-                >
-                  {!isFailed && (
-                    <img
-                      src={scene.imageUrl}
-                      alt={`${scene.title} — ${scene.location}`}
-                      referrerPolicy="no-referrer"
-                      onError={() => markImageFailed(scene.id)}
-                      className={`w-full h-full object-cover ${isActive ? kbClass : ''}`}
-                    />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* MODE 4: Zen Horizon Procedural Canvas */}
-      {settings.mode === 'horizon' && (
-        <div className="absolute inset-0">
-          <ZenHorizonCanvas />
-          <div className="relative z-10 w-full h-full flex items-center justify-center px-6 pb-20">
-            <ClockDisplay
-              now={now}
-              use24Hour={settings.use24Hour}
-              showSeconds={settings.showSeconds}
-              showDate={settings.showDate}
-              variant="horizon"
-              offsetX={pixelOffset.x}
-              offsetY={pixelOffset.y}
-            />
-          </div>
-        </div>
-      )}
-
       {/* Ambient Night Dimming Layer */}
       {settings.dimLevel > 0 && (
         <div
@@ -640,13 +565,11 @@ export default function App() {
             const label =
               mode === 'standby'
                 ? 'StandBy'
-                : mode === 'gallery'
-                  ? 'Gallery'
-                  : mode === 'editorial'
-                    ? 'Editorial'
-                    : mode === 'horizon'
-                      ? 'Horizon'
-                      : 'OLED';
+                : mode === 'weather'
+                  ? 'Weather'
+                  : mode === 'bubble'
+                    ? 'Bubble'
+                    : 'Gallery';
             const active = settings.mode === mode;
             return (
               <button
@@ -847,10 +770,19 @@ export default function App() {
               </>
             )}
 
-            {!showPhotographyMode && settings.mode !== 'standby' && (
-              <span className="px-4 py-2 text-sm md:text-base text-[#f4f3ef]/75 whitespace-nowrap">
-                {settings.mode === 'minimal' ? 'OLED pixel-shift clock' : 'Ambient horizon canvas'}
-              </span>
+            {(settings.mode === 'bubble' || settings.mode === 'weather') && (
+              <button
+                type="button"
+                onClick={() => updateSettings({ nightTint: !settings.nightTint })}
+                className={`h-11 px-4 rounded-md flex items-center gap-2 text-sm md:text-base font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  settings.nightTint
+                    ? 'bg-[#ff3b30] text-[#140202]'
+                    : 'text-[#f4f3ef]/90 hover:text-[#f4f3ef] hover:bg-white/10'
+                }`}
+              >
+                <Moon className="w-4 h-4" />
+                {settings.nightTint ? 'Night Red On' : 'Night Red'}
+              </button>
             )}
           </div>
 
