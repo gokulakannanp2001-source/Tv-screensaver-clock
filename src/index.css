@@ -1,0 +1,125 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-obsidian: #050505;
+  --color-surface: #121215;
+  --color-surface-elevated: #19191d;
+  --color-ivory: #f4f3ef;
+  --color-amber-accent: #e6b35a;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    background-color: #050505;
+    color: #f4f3ef;
+    font-family: var(--font-sans);
+    overflow: hidden;
+  }
+
+  /* High-visibility Android TV D-pad focus highlight */
+  :focus-visible {
+    outline: 3px solid #e6b35a;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px rgba(230, 179, 90, 0.22);
+  }
+}
+
+@keyframes ken-burns-a {
+  0% {
+    transform: scale(1.02) translate3d(0%, 0%, 0);
+  }
+  100% {
+    transform: scale(1.1) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+@keyframes ken-burns-b {
+  0% {
+    transform: scale(1.08) translate3d(1%, 0.5%, 0);
+  }
+  100% {
+    transform: scale(1.01) translate3d(-1%, 0%, 0);
+  }
+}
+
+@keyframes ken-burns-c {
+  0% {
+    transform: scale(1.03) translate3d(-1%, 0.6%, 0);
+  }
+  100% {
+    transform: scale(1.1) translate3d(1.2%, -0.8%, 0);
+  }
+}
+
+.animate-kb-a {
+  animation: ken-burns-a 42s ease-in-out infinite alternate;
+}
+
+.animate-kb-b {
+  animation: ken-burns-b 46s ease-in-out infinite alternate;
+}
+
+.animate-kb-c {
+  animation: ken-burns-c 44s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-kb-a,
+  .animate-kb-b,
+  .animate-kb-c {
+    animation: none !important;
+    transform: scale(1) !important;
+  }
+}
+
+/* Hide scrollbars cleanly in TV shelf & drawer */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Clean ambient range slider */
+input[type="range"].ambient-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  outline: none;
+}
+
+input[type="range"].ambient-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #e6b35a;
+  cursor: pointer;
+  border: 2px solid #050505;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].ambient-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+input[type="range"].ambient-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #e6b35a;
+  cursor: pointer;
+  border: 2px solid #050505;
+}

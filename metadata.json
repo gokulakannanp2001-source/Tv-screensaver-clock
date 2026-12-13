@@ -1,0 +1,6 @@
+{
+  "name": "Stillframe",
+  "description": "An ambient screensaver for Android TV with curated fine-art photography, OLED-safe minimal clocks, D-pad remote controls, and personal photo playlists.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
