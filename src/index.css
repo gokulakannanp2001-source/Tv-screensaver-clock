@@ -24,11 +24,28 @@
     overflow: hidden;
   }
 
-  /* High-visibility Android TV D-pad focus highlight */
-  :focus-visible {
+  /* High-visibility Android TV D-pad focus highlight (uses :focus too for WebView) */
+  button:focus,
+  button:focus-visible,
+  a:focus,
+  a:focus-visible,
+  input:focus,
+  input:focus-visible,
+  [role="switch"]:focus,
+  [role="switch"]:focus-visible {
     outline: 3px solid #e6b35a;
     outline-offset: 3px;
-    box-shadow: 0 0 0 6px rgba(230, 179, 90, 0.22);
+    box-shadow: 0 0 0 6px rgba(230, 179, 90, 0.3), 0 8px 24px rgba(0, 0, 0, 0.45);
+    position: relative;
+    z-index: 20;
+    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms ease-out;
+  }
+
+  button:focus,
+  button:focus-visible,
+  [role="switch"]:focus,
+  [role="switch"]:focus-visible {
+    transform: scale(1.04);
   }
 }
 

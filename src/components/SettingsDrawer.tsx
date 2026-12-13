@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { X, Upload, Maximize, Minimize, RotateCcw } from 'lucide-react';
 import type {
   DisplayMode,
@@ -55,6 +55,73 @@ export function SettingsDrawer({
   onToggleFullscreen,
 }: SettingsDrawerProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const panel = drawerRef.current;
+    if (!panel) return;
+
+    const getFocusable = () =>
+      Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input[type="range"]:not([disabled])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+
+    // Move visible TV D-pad focus into the drawer immediately when it opens
+    const focusTimer = window.setTimeout(() => {
+      const items = getFocusable();
+      if (items[1]) {
+        items[1].focus();
+      } else if (items[0]) {
+        items[0].focus();
+      }
+    }, 40);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key !== 'ArrowDown' &&
+        e.key !== 'ArrowUp' &&
+        e.key !== 'ArrowRight' &&
+        e.key !== 'ArrowLeft'
+      ) {
+        return;
+      }
+
+      const active = document.activeElement as HTMLElement | null;
+      // Allow range slider to adjust left/right natively
+      if (
+        active?.tagName === 'INPUT' &&
+        (active as HTMLInputElement).type === 'range' &&
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+      ) {
+        return;
+      }
+
+      const items = getFocusable();
+      if (items.length === 0) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const currentIdx = active ? items.indexOf(active) : -1;
+      const delta = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+      const nextIdx =
+        currentIdx === -1
+          ? 0
+          : (currentIdx + delta + items.length) % items.length;
+      const nextEl = items[nextIdx];
+      nextEl.focus();
+      nextEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -70,11 +137,15 @@ export function SettingsDrawer({
         type="button"
         aria-label="Close settings"
         onClick={onClose}
+        tabIndex={-1}
         className="fixed inset-0 bg-black/55 backdrop-blur-[2px] cursor-default"
       />
 
       {/* Right drawer panel */}
-      <aside className="relative z-10 h-full w-full max-w-[460px] bg-[#101013]/96 border-l border-white/10 backdrop-blur-xl flex flex-col">
+      <aside
+        ref={drawerRef}
+        className="relative z-10 h-full w-full max-w-[460px] bg-[#101013]/96 border-l border-white/10 backdrop-blur-xl flex flex-col"
+      >
         <div className="flex items-center justify-between px-8 py-6 border-b border-white/10">
           <div>
             <h2 className="font-display text-2xl font-medium tracking-tight text-[#f4f3ef]">

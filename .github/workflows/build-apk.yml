@@ -36,14 +36,141 @@ jobs:
             "appId": "com.stillframe.tv",
             "appName": "Stillframe",
             "webDir": "dist",
-            "bundledWebRuntime": false
+            "bundledWebRuntime": false,
+            "server": {
+              "hostname": "stillframe.local",
+              "androidScheme": "https"
+            }
           }
           EOF
           rm -rf android
           npx cap add android
 
-      - name: Configure Android TV landscape and launcher
+      - name: Add Android TV DreamService (system screensaver) and manifest config
         run: |
+          mkdir -p android/app/src/main/res/xml
+          mkdir -p android/app/src/main/java/com/stillframe/tv
+
+          cat <<'EOF' > android/app/src/main/res/xml/dream_info.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <dream xmlns:android="http://schemas.android.com/apk/res/android"
+              android:settingsActivity="com.stillframe.tv/.MainActivity" />
+          EOF
+
+          cat <<'EOF' > android/app/src/main/java/com/stillframe/tv/StillframeDreamService.java
+          package com.stillframe.tv;
+
+          import android.annotation.SuppressLint;
+          import android.graphics.Color;
+          import android.service.dreams.DreamService;
+          import android.webkit.MimeTypeMap;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          import java.io.IOException;
+          import java.io.InputStream;
+
+          public class StillframeDreamService extends DreamService {
+              private static final String HOST = "stillframe.local";
+              private WebView webView;
+
+              @SuppressLint("SetJavaScriptEnabled")
+              @Override
+              public void onAttachedToWindow() {
+                  super.onAttachedToWindow();
+                  setInteractive(false);
+                  setFullscreen(true);
+                  setScreenBright(true);
+
+                  webView = new WebView(this);
+                  webView.setBackgroundColor(Color.BLACK);
+
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setMediaPlaybackRequiresUserGesture(false);
+                  settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                          if (!HOST.equals(request.getUrl().getHost())) {
+                              return super.shouldInterceptRequest(view, request);
+                          }
+                          String path = request.getUrl().getPath();
+                          if (path == null || path.isEmpty() || "/".equals(path)) {
+                              path = "/index.html";
+                          }
+                          String assetPath = "public" + path;
+                          try {
+                              InputStream stream = getAssets().open(assetPath);
+                              return new WebResourceResponse(getMimeType(path), "UTF-8", stream);
+                          } catch (IOException e) {
+                              if (!path.contains(".")) {
+                                  try {
+                                      InputStream fallback = getAssets().open("public/index.html");
+                                      return new WebResourceResponse("text/html", "UTF-8", fallback);
+                                  } catch (IOException ignored) {
+                                  }
+                              }
+                              return null;
+                          }
+                      }
+                  });
+
+                  setContentView(webView);
+                  webView.loadUrl("https://" + HOST + "/index.html");
+              }
+
+              private String getMimeType(String path) {
+                  String ext = MimeTypeMap.getFileExtensionFromUrl(path);
+                  if (ext != null && !ext.isEmpty()) {
+                      String lower = ext.toLowerCase();
+                      if ("js".equals(lower) || "mjs".equals(lower)) return "application/javascript";
+                      if ("css".equals(lower)) return "text/css";
+                      if ("svg".equals(lower)) return "image/svg+xml";
+                      if ("json".equals(lower)) return "application/json";
+                      if ("jpg".equals(lower) || "jpeg".equals(lower)) return "image/jpeg";
+                      if ("png".equals(lower)) return "image/png";
+                      if ("webp".equals(lower)) return "image/webp";
+                      String guessed = MimeTypeMap.getSingleton().getMimeTypeFromExtension(lower);
+                      if (guessed != null) return guessed;
+                  }
+                  if (path.endsWith(".html")) return "text/html";
+                  return "application/octet-stream";
+              }
+
+              @Override
+              public void onDreamingStarted() {
+                  super.onDreamingStarted();
+                  if (webView != null) {
+                      webView.onResume();
+                  }
+              }
+
+              @Override
+              public void onDreamingStopped() {
+                  if (webView != null) {
+                      webView.onPause();
+                  }
+                  super.onDreamingStopped();
+              }
+
+              @Override
+              public void onDetachedFromWindow() {
+                  if (webView != null) {
+                      webView.stopLoading();
+                      webView.destroy();
+                      webView = null;
+                  }
+                  super.onDetachedFromWindow();
+              }
+          }
+          EOF
+
           python3 - <<'EOF'
           from pathlib import Path
 
@@ -71,6 +198,25 @@ jobs:
                   '<category android:name="android.intent.category.LAUNCHER" />\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />',
                   1,
               )
+
+          if "StillframeDreamService" not in text:
+              service_block = (
+                  '        <service\n'
+                  '            android:name=".StillframeDreamService"\n'
+                  '            android:exported="true"\n'
+                  '            android:label="@string/app_name"\n'
+                  '            android:permission="android.permission.BIND_DREAM_SERVICE">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.service.dreams.DreamService" />\n'
+                  '                <category android:name="android.intent.category.DEFAULT" />\n'
+                  '            </intent-filter>\n'
+                  '            <meta-data\n'
+                  '                android:name="android.service.dream"\n'
+                  '                android:resource="@xml/dream_info" />\n'
+                  '        </service>\n'
+                  '    </application>'
+              )
+              text = text.replace("    </application>", service_block, 1)
 
           path.write_text(text, encoding="utf-8")
           EOF

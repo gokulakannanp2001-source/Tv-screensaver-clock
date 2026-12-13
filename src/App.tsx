@@ -51,6 +51,7 @@ export default function App() {
   const [pixelOffset, setPixelOffset] = useState({ x: 0, y: 0 });
 
   const hideTimerRef = useRef<number | null>(null);
+  const prefsButtonRef = useRef<HTMLButtonElement | null>(null);
   const objectUrlsRef = useRef<string[]>([]);
 
   // Filtered active playlist
@@ -112,7 +113,7 @@ export default function App() {
       if (!settingsOpen && !shelfOpen) {
         setHudVisible(false);
       }
-    }, 4500);
+    }, 8000);
   }, [settingsOpen, shelfOpen]);
 
   useEffect(() => {
@@ -305,6 +306,36 @@ export default function App() {
 
       wakeHud();
 
+      const getHudButtons = () =>
+        Array.from(
+          document.querySelectorAll<HTMLElement>(
+            'header button:not([disabled]), [data-tv-dock] button:not([disabled])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+
+      // When the HUD is visible, let D-pad arrows visibly move between buttons
+      if (hudVisible && (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        const items = getHudButtons();
+        if (items.length > 0) {
+          const activeEl = document.activeElement as HTMLElement | null;
+          const currentIdx = activeEl ? items.indexOf(activeEl) : -1;
+
+          // If focus is inside the HUD (or shelf is open), move visible focus between buttons
+          if (currentIdx !== -1 || shelfOpen || settings.mode === 'standby' || settings.mode === 'minimal' || settings.mode === 'horizon') {
+            e.preventDefault();
+            const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+            const nextIdx =
+              currentIdx === -1
+                ? 0
+                : (currentIdx + delta + items.length) % items.length;
+            const nextEl = items[nextIdx];
+            nextEl.focus();
+            nextEl.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+            return;
+          }
+        }
+      }
+
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         goNext();
@@ -313,10 +344,21 @@ export default function App() {
         goPrev();
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setShelfOpen(true);
+        if (settings.mode === 'gallery' || settings.mode === 'editorial') {
+          setShelfOpen(true);
+        } else {
+          setSettingsOpen(true);
+        }
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         setShelfOpen(false);
+      } else if (e.key === 'Enter' && !hudVisible && tag !== 'BUTTON') {
+        e.preventDefault();
+        wakeHud();
+        window.setTimeout(() => prefsButtonRef.current?.focus(), 60);
+      } else if (e.key === 'ContextMenu' || e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        setSettingsOpen(true);
       } else if ((e.key === ' ' || e.key.toLowerCase() === 'p') && tag !== 'BUTTON') {
         e.preventDefault();
         setPaused((p) => !p);
@@ -329,15 +371,12 @@ export default function App() {
       } else if (e.key.toLowerCase() === 'n') {
         e.preventDefault();
         setSettings((prev) => ({ ...prev, nightTint: !prev.nightTint }));
-      } else if (e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        setSettingsOpen(true);
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [settingsOpen, shelfOpen, hudVisible, wakeHud, goNext, goPrev, toggleFullscreen, cycleMode]);
+  }, [settingsOpen, shelfOpen, hudVisible, settings.mode, wakeHud, goNext, goPrev, toggleFullscreen, cycleMode]);
 
   const markImageFailed = useCallback((id: string) => {
     setFailedImages((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
@@ -606,6 +645,7 @@ export default function App() {
         </nav>
 
         <button
+          ref={prefsButtonRef}
           type="button"
           onClick={() => setSettingsOpen(true)}
           className="h-12 px-5 rounded-lg bg-[#101013]/85 hover:bg-[#1a1a1f] border border-white/15 backdrop-blur-md text-sm md:text-base font-medium text-[#f4f3ef] inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
@@ -617,6 +657,7 @@ export default function App() {
 
       {/* Auto-Hiding Bottom TV Control Dock + Scene Shelf (overscan-safe) */}
       <div
+        data-tv-dock="true"
         className={`fixed bottom-0 inset-x-0 z-40 transition-all duration-300 ${
           hudVisible
             ? 'opacity-100 translate-y-0'
@@ -805,7 +846,10 @@ export default function App() {
       {/* Preferences Drawer */}
       <SettingsDrawer
         open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        onClose={() => {
+          setSettingsOpen(false);
+          window.setTimeout(() => prefsButtonRef.current?.focus(), 60);
+        }}
         settings={settings}
         onUpdate={updateSettings}
         onReset={resetSettings}
