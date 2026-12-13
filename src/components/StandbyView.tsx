@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
+import type { StandbyClockStyle } from '../types';
+import { AnalogClockWidget } from './AnalogClockWidget';
 
 interface StandbyViewProps {
   now: Date;
   use24Hour: boolean;
   showSeconds: boolean;
   nightTint: boolean;
+  clockStyle: StandbyClockStyle;
   offsetX?: number;
   offsetY?: number;
 }
@@ -16,6 +19,7 @@ export function StandbyView({
   use24Hour,
   showSeconds,
   nightTint,
+  clockStyle,
   offsetX = 0,
   offsetY = 0,
 }: StandbyViewProps) {
@@ -59,8 +63,8 @@ export function StandbyView({
   const primaryText = nightTint ? 'text-[#ff453a]/90' : 'text-[#f5f5f7]';
   const mutedText = nightTint ? 'text-[#ff3b30]/45' : 'text-[#f5f5f7]/45';
   const cardSurface = nightTint
-    ? 'bg-[#120303] border-[#ff3b30]/20'
-    : 'bg-[#141416] border-white/[0.08]';
+    ? 'bg-[#000000] border-[#ff3b30]/22'
+    : 'bg-[#000000] border-white/[0.08]';
   const todayBg = nightTint
     ? 'bg-[#ff3b30] text-[#140202]'
     : 'bg-[#ff453a] text-[#ffffff]';
@@ -68,80 +72,93 @@ export function StandbyView({
   const secondProgress = (now.getSeconds() / 59) * 100;
 
   return (
-    <div className="absolute inset-0 bg-[#000000] flex items-center justify-center px-[4vw] py-[5vh]">
+    <div className="absolute inset-0 bg-[#000000] flex items-center justify-center px-[3vw] py-[4vh]">
       {/* Always side-by-side 16:9 TV StandBy dual-widget layout */}
       <div
-        className="w-full max-w-[1520px] grid grid-cols-2 items-center gap-[clamp(1.25rem,4.5vw,5rem)] transition-transform duration-[1800ms] ease-out"
+        className="w-full max-w-[1640px] grid grid-cols-2 items-center gap-[clamp(1rem,3.5vw,4rem)] transition-transform duration-[1800ms] ease-out"
         style={shiftStyle}
       >
-        {/* LEFT WIDGET: Oversized iOS StandBy Digital Clock */}
-        <section
-          aria-label="Clock"
-          className="flex flex-col items-center justify-center min-w-0"
-        >
-          <div className="flex items-center gap-[clamp(0.4rem,1vw,0.9rem)] mb-[clamp(0.4rem,1.4vh,1.25rem)]">
-            <span
-              className={`font-display font-semibold tracking-wide text-[clamp(0.85rem,2vw,1.9rem)] ${accentColor}`}
-            >
-              <span className="hidden md:inline">{weekdayLong}</span>
-              <span className="md:hidden">{weekdayShort}</span>
-            </span>
-            {!use24Hour && (
-              <>
-                <span className={`text-[clamp(0.8rem,1.6vw,1.5rem)] ${mutedText}`} aria-hidden="true">
-                  ·
-                </span>
-                <span
-                  className={`font-display font-medium tracking-[0.14em] text-[clamp(0.8rem,1.7vw,1.6rem)] ${mutedText}`}
-                >
-                  {period}
-                </span>
-              </>
-            )}
-          </div>
-
-          <div
-            className={`font-display font-semibold tabular-nums leading-[0.88] tracking-[-0.04em] flex items-baseline whitespace-nowrap ${primaryText}`}
+        {/* LEFT WIDGET: Apple StandBy Analog Dial or Digital Clock */}
+        {clockStyle === 'analog' ? (
+          <section
+            aria-label="Analog clock"
+            className="flex items-center justify-center min-w-0"
           >
-            <span className="text-[clamp(3.2rem,11.5vw,13.5rem)]">{displayHours}</span>
-            <span
-              className={`text-[clamp(2.6rem,9.5vw,11rem)] px-[0.06em] leading-none transition-opacity duration-500 ${
-                now.getSeconds() % 2 === 0 ? 'opacity-100' : 'opacity-40'
-              } ${nightTint ? 'text-[#ff3b30]/80' : 'text-[#f5f5f7]/75'}`}
-            >
-              :
-            </span>
-            <span className="text-[clamp(3.2rem,11.5vw,13.5rem)]">{minutes}</span>
-          </div>
+            <AnalogClockWidget
+              now={now}
+              nightTint={nightTint}
+              showSeconds={showSeconds}
+            />
+          </section>
+        ) : (
+          <section
+            aria-label="Digital clock"
+            className="flex flex-col items-center justify-center min-w-0"
+          >
+            <div className="flex items-center gap-[clamp(0.4rem,1vw,0.9rem)] mb-[clamp(0.4rem,1.4vh,1.25rem)]">
+              <span
+                className={`font-display font-semibold tracking-wide text-[clamp(0.85rem,2vw,1.9rem)] ${accentColor}`}
+              >
+                <span className="hidden md:inline">{weekdayLong}</span>
+                <span className="md:hidden">{weekdayShort}</span>
+              </span>
+              {!use24Hour && (
+                <>
+                  <span className={`text-[clamp(0.8rem,1.6vw,1.5rem)] ${mutedText}`} aria-hidden="true">
+                    ·
+                  </span>
+                  <span
+                    className={`font-display font-medium tracking-[0.14em] text-[clamp(0.8rem,1.7vw,1.6rem)] ${mutedText}`}
+                  >
+                    {period}
+                  </span>
+                </>
+              )}
+            </div>
 
-          {/* Seconds progress bar & date */}
-          <div className="mt-[clamp(0.75rem,2.4vh,2.2rem)] w-[82%] max-w-[420px]">
-            {showSeconds ? (
-              <div className="flex items-center gap-[clamp(0.5rem,1.2vw,1rem)]">
-                <span
-                  className={`font-display font-medium tabular-nums text-[clamp(0.9rem,2vw,1.8rem)] ${accentColor}`}
-                >
-                  {seconds}
-                </span>
-                <div className={`flex-1 h-1.5 rounded-full overflow-hidden ${dividerColor}`}>
-                  <div
-                    className={`h-full rounded-full transition-all duration-700 ease-linear ${
-                      nightTint ? 'bg-[#ff3b30]' : 'bg-[#ff453a]'
-                    }`}
-                    style={{ width: `${secondProgress}%` }}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className={`h-px w-full ${dividerColor}`} />
-            )}
-            <p
-              className={`mt-[clamp(0.45rem,1.3vh,1.1rem)] text-[clamp(0.78rem,1.5vw,1.35rem)] font-normal tracking-wide text-center truncate ${mutedText}`}
+            <div
+              className={`font-display font-semibold tabular-nums leading-[0.88] tracking-[-0.04em] flex items-baseline whitespace-nowrap ${primaryText}`}
             >
-              {monthLong} {todayDate}, {year}
-            </p>
-          </div>
-        </section>
+              <span className="text-[clamp(3.2rem,11.5vw,13.5rem)]">{displayHours}</span>
+              <span
+                className={`text-[clamp(2.6rem,9.5vw,11rem)] px-[0.06em] leading-none transition-opacity duration-500 ${
+                  now.getSeconds() % 2 === 0 ? 'opacity-100' : 'opacity-40'
+                } ${nightTint ? 'text-[#ff3b30]/80' : 'text-[#f5f5f7]/75'}`}
+              >
+                :
+              </span>
+              <span className="text-[clamp(3.2rem,11.5vw,13.5rem)]">{minutes}</span>
+            </div>
+
+            {/* Seconds progress bar & date */}
+            <div className="mt-[clamp(0.75rem,2.4vh,2.2rem)] w-[82%] max-w-[420px]">
+              {showSeconds ? (
+                <div className="flex items-center gap-[clamp(0.5rem,1.2vw,1rem)]">
+                  <span
+                    className={`font-display font-medium tabular-nums text-[clamp(0.9rem,2vw,1.8rem)] ${accentColor}`}
+                  >
+                    {seconds}
+                  </span>
+                  <div className={`flex-1 h-1.5 rounded-full overflow-hidden ${dividerColor}`}>
+                    <div
+                      className={`h-full rounded-full transition-all duration-700 ease-linear ${
+                        nightTint ? 'bg-[#ff3b30]' : 'bg-[#ff453a]'
+                      }`}
+                      style={{ width: `${secondProgress}%` }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className={`h-px w-full ${dividerColor}`} />
+              )}
+              <p
+                className={`mt-[clamp(0.45rem,1.3vh,1.1rem)] text-[clamp(0.78rem,1.5vw,1.35rem)] font-normal tracking-wide text-center truncate ${mutedText}`}
+              >
+                {monthLong} {todayDate}, {year}
+              </p>
+            </div>
+          </section>
+        )}
 
         {/* RIGHT WIDGET: iOS StandBy Monthly Calendar Card */}
         <section

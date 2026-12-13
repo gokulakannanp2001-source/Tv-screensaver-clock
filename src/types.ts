@@ -1,5 +1,7 @@
 export type DisplayMode = 'standby' | 'gallery' | 'minimal' | 'editorial' | 'horizon';
 
+export type StandbyClockStyle = 'digital' | 'analog';
+
 export type SceneCategory = 'all' | 'nature' | 'architecture' | 'night' | 'personal';
 
 export type SlideInterval = 10 | 20 | 45 | 90 | 0; // 0 = manual
@@ -18,6 +20,7 @@ export interface ScreensaverScene {
 
 export interface ScreensaverSettings {
   mode: DisplayMode;
+  standbyClockStyle: StandbyClockStyle;
   category: SceneCategory;
   intervalSeconds: SlideInterval;
   use24Hour: boolean;
@@ -33,6 +36,7 @@ export interface ScreensaverSettings {
 
 export const DEFAULT_SETTINGS: ScreensaverSettings = {
   mode: 'standby',
+  standbyClockStyle: 'analog',
   category: 'all',
   intervalSeconds: 20,
   use24Hour: false,

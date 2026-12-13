@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { X, Upload, Maximize, Minimize, RotateCcw } from 'lucide-react';
+import { findNextSpatialElement, type NavDirection } from '../utils/spatialNav';
 import type {
   DisplayMode,
   SceneCategory,
@@ -105,15 +106,20 @@ export function SettingsDrawer({
       e.preventDefault();
       e.stopPropagation();
 
-      const currentIdx = active ? items.indexOf(active) : -1;
-      const delta = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
-      const nextIdx =
-        currentIdx === -1
-          ? 0
-          : (currentIdx + delta + items.length) % items.length;
-      const nextEl = items[nextIdx];
-      nextEl.focus();
-      nextEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const direction: NavDirection =
+        e.key === 'ArrowUp'
+          ? 'up'
+          : e.key === 'ArrowDown'
+            ? 'down'
+            : e.key === 'ArrowLeft'
+              ? 'left'
+              : 'right';
+
+      const nextEl = findNextSpatialElement(active, direction, items);
+      if (nextEl) {
+        nextEl.focus();
+        nextEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
     };
 
     window.addEventListener('keydown', onKeyDown, true);
@@ -138,13 +144,13 @@ export function SettingsDrawer({
         aria-label="Close settings"
         onClick={onClose}
         tabIndex={-1}
-        className="fixed inset-0 bg-black/55 backdrop-blur-[2px] cursor-default"
+        className="fixed inset-0 bg-black/75 backdrop-blur-[2px] cursor-default"
       />
 
       {/* Right drawer panel */}
       <aside
         ref={drawerRef}
-        className="relative z-10 h-full w-full max-w-[460px] bg-[#101013]/96 border-l border-white/10 backdrop-blur-xl flex flex-col"
+        className="relative z-10 h-full w-full max-w-[460px] bg-[#050506] border-l border-white/10 flex flex-col"
       >
         <div className="flex items-center justify-between px-8 py-6 border-b border-white/10">
           <div>
@@ -186,6 +192,32 @@ export function SettingsDrawer({
                     }`}
                   >
                     {mode.label}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* StandBy Clock Style */}
+          <section>
+            <h3 className="text-sm font-medium text-[#f4f3ef]/60 mb-3">
+              StandBy Clock Style
+            </h3>
+            <div className="grid grid-cols-2 gap-2.5">
+              {(['analog', 'digital'] as const).map((style) => {
+                const active = settings.standbyClockStyle === style;
+                return (
+                  <button
+                    key={style}
+                    type="button"
+                    onClick={() => onUpdate({ standbyClockStyle: style })}
+                    className={`h-11 px-4 rounded-lg text-sm font-medium capitalize whitespace-nowrap transition-colors cursor-pointer border ${
+                      active
+                        ? 'bg-[#f4f3ef] text-[#050505] border-[#f4f3ef]'
+                        : 'bg-white/[0.04] text-[#f4f3ef]/80 border-white/10 hover:bg-white/[0.09]'
+                    }`}
+                  >
+                    {style}
                   </button>
                 );
               })}
@@ -361,6 +393,10 @@ export function SettingsDrawer({
               <div className="flex items-center justify-between">
                 <dt>Cycle display mode</dt>
                 <dd className="font-mono text-[#f4f3ef]/90">M</dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt>Switch Analog / Digital</dt>
+                <dd className="font-mono text-[#f4f3ef]/90">C</dd>
               </div>
               <div className="flex items-center justify-between">
                 <dt>Toggle night red tint</dt>

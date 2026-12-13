@@ -10,6 +10,7 @@ import {
   Images,
   Trash2,
   Moon,
+  Clock,
 } from 'lucide-react';
 import { CURATED_SCENES } from './data/scenes';
 import {
@@ -22,8 +23,9 @@ import { ClockDisplay } from './components/ClockDisplay';
 import { StandbyView } from './components/StandbyView';
 import { ZenHorizonCanvas } from './components/ZenHorizonCanvas';
 import { SettingsDrawer } from './components/SettingsDrawer';
+import { findNextSpatialElement, type NavDirection } from './utils/spatialNav';
 
-const STORAGE_KEY = 'stillframe.tv.settings.v2';
+const STORAGE_KEY = 'stillframe.tv.settings.v3';
 const MODE_ORDER: DisplayMode[] = ['standby', 'gallery', 'editorial', 'horizon', 'minimal'];
 
 function loadSettings(): ScreensaverSettings {
@@ -38,11 +40,19 @@ function loadSettings(): ScreensaverSettings {
 }
 
 export default function App() {
+  const isScreensaverMode = useMemo(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('screensaver') === '1';
+    } catch {
+      return false;
+    }
+  }, []);
+
   const [settings, setSettings] = useState<ScreensaverSettings>(loadSettings);
   const [personalScenes, setPersonalScenes] = useState<ScreensaverScene[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [hudVisible, setHudVisible] = useState(true);
+  const [hudVisible, setHudVisible] = useState(false);
   const [shelfOpen, setShelfOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -103,8 +113,9 @@ export default function App() {
     return () => window.clearInterval(shiftTimer);
   }, [settings.pixelShift]);
 
-  // Wake HUD and schedule auto-hide after inactivity
+  // Wake HUD and schedule auto-hide after inactivity (disabled during active system screensaver)
   const wakeHud = useCallback(() => {
+    if (isScreensaverMode) return;
     setHudVisible(true);
     if (hideTimerRef.current) {
       window.clearTimeout(hideTimerRef.current);
@@ -113,27 +124,25 @@ export default function App() {
       if (!settingsOpen && !shelfOpen) {
         setHudVisible(false);
       }
-    }, 8000);
-  }, [settingsOpen, shelfOpen]);
+    }, 6000);
+  }, [isScreensaverMode, settingsOpen, shelfOpen]);
 
   useEffect(() => {
-    wakeHud();
     return () => {
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     };
-  }, [wakeHud]);
+  }, []);
 
   // Keep HUD visible while drawer or shelf is open
   useEffect(() => {
+    if (isScreensaverMode) return;
     if (settingsOpen || shelfOpen) {
       setHudVisible(true);
       if (hideTimerRef.current) {
         window.clearTimeout(hideTimerRef.current);
       }
-    } else {
-      wakeHud();
     }
-  }, [settingsOpen, shelfOpen, wakeHud]);
+  }, [isScreensaverMode, settingsOpen, shelfOpen]);
 
   const goNext = useCallback(() => {
     if (scenes.length <= 1) return;
@@ -313,24 +322,28 @@ export default function App() {
           )
         ).filter((el) => el.offsetParent !== null);
 
-      // When the HUD is visible, let D-pad arrows visibly move between buttons
+      // When the HUD is visible, use 2D spatial D-pad navigation so Up/Down jumps between top bar and bottom dock
       if (hudVisible && (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         const items = getHudButtons();
         if (items.length > 0) {
           const activeEl = document.activeElement as HTMLElement | null;
-          const currentIdx = activeEl ? items.indexOf(activeEl) : -1;
+          const isInsideHud = Boolean(activeEl && items.includes(activeEl));
 
-          // If focus is inside the HUD (or shelf is open), move visible focus between buttons
-          if (currentIdx !== -1 || shelfOpen || settings.mode === 'standby' || settings.mode === 'minimal' || settings.mode === 'horizon') {
+          if (isInsideHud || shelfOpen || settings.mode === 'standby' || settings.mode === 'minimal' || settings.mode === 'horizon') {
             e.preventDefault();
-            const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
-            const nextIdx =
-              currentIdx === -1
-                ? 0
-                : (currentIdx + delta + items.length) % items.length;
-            const nextEl = items[nextIdx];
-            nextEl.focus();
-            nextEl.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+            const direction: NavDirection =
+              e.key === 'ArrowUp'
+                ? 'up'
+                : e.key === 'ArrowDown'
+                  ? 'down'
+                  : e.key === 'ArrowLeft'
+                    ? 'left'
+                    : 'right';
+            const nextEl = findNextSpatialElement(activeEl, direction, items);
+            if (nextEl) {
+              nextEl.focus();
+              nextEl.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+            }
             return;
           }
         }
@@ -371,6 +384,12 @@ export default function App() {
       } else if (e.key.toLowerCase() === 'n') {
         e.preventDefault();
         setSettings((prev) => ({ ...prev, nightTint: !prev.nightTint }));
+      } else if (e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        setSettings((prev) => ({
+          ...prev,
+          standbyClockStyle: prev.standbyClockStyle === 'analog' ? 'digital' : 'analog',
+        }));
       }
     };
 
@@ -394,7 +413,7 @@ export default function App() {
 
   return (
     <main
-      className="relative w-full h-full bg-[#050505] text-[#f4f3ef] overflow-hidden"
+      className="relative w-full h-full bg-[#000000] text-[#f4f3ef] overflow-hidden"
       onMouseMove={wakeHud}
       onTouchStart={wakeHud}
       onClick={(e) => {
@@ -411,6 +430,7 @@ export default function App() {
           use24Hour={settings.use24Hour}
           showSeconds={settings.showSeconds}
           nightTint={settings.nightTint}
+          clockStyle={settings.standbyClockStyle}
           offsetX={pixelOffset.x}
           offsetY={pixelOffset.y}
         />
@@ -491,7 +511,7 @@ export default function App() {
 
       {/* MODE 2: OLED Minimal Clock */}
       {settings.mode === 'minimal' && (
-        <div className="absolute inset-0 bg-[#050505] flex items-center justify-center px-6">
+        <div className="absolute inset-0 bg-[#000000] flex items-center justify-center px-6">
           <ClockDisplay
             now={now}
             use24Hour={settings.use24Hour}
@@ -506,7 +526,7 @@ export default function App() {
 
       {/* MODE 3: Editorial Split Frame (TV overscan-safe) */}
       {settings.mode === 'editorial' && (
-        <div className="absolute inset-0 bg-[#08080a] grid grid-cols-1 lg:grid-cols-12 items-center px-[5vw] py-[5vh] gap-10 lg:gap-16">
+        <div className="absolute inset-0 bg-[#000000] grid grid-cols-1 lg:grid-cols-12 items-center px-[5vw] py-[5vh] gap-10 lg:gap-16">
           <div className="lg:col-span-5 flex flex-col justify-between space-y-12">
             <div className="space-y-2.5">
               <p className="font-display text-xl font-medium tracking-tight text-[#f4f3ef]/90">
@@ -602,7 +622,8 @@ export default function App() {
         />
       )}
 
-      {/* Subtle Top Bar (auto-hides with HUD, TV overscan-safe) */}
+      {/* Subtle Top Bar (hidden when screensaver starts; never shown in system DreamService) */}
+      {!isScreensaverMode && (
       <header
         className={`fixed top-0 inset-x-0 z-40 px-[5vw] py-[4vh] flex items-center justify-between gap-8 transition-all duration-300 ${
           hudVisible
@@ -654,8 +675,10 @@ export default function App() {
           Preferences
         </button>
       </header>
+      )}
 
       {/* Auto-Hiding Bottom TV Control Dock + Scene Shelf (overscan-safe) */}
+      {!isScreensaverMode && (
       <div
         data-tv-dock="true"
         className={`fixed bottom-0 inset-x-0 z-40 transition-all duration-300 ${
@@ -794,18 +817,34 @@ export default function App() {
             )}
 
             {settings.mode === 'standby' && (
-              <button
-                type="button"
-                onClick={() => updateSettings({ nightTint: !settings.nightTint })}
-                className={`h-11 px-4 rounded-md flex items-center gap-2 text-sm md:text-base font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  settings.nightTint
-                    ? 'bg-[#ff3b30] text-[#140202]'
-                    : 'text-[#f4f3ef]/90 hover:text-[#f4f3ef] hover:bg-white/10'
-                }`}
-              >
-                <Moon className="w-4 h-4" />
-                {settings.nightTint ? 'Night Red On' : 'Night Red'}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSettings({
+                      standbyClockStyle:
+                        settings.standbyClockStyle === 'analog' ? 'digital' : 'analog',
+                    })
+                  }
+                  className="h-11 px-4 rounded-md flex items-center gap-2 text-sm md:text-base font-medium text-[#f4f3ef]/90 hover:text-[#f4f3ef] hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Clock className="w-4 h-4 text-[#e6b35a]" />
+                  {settings.standbyClockStyle === 'analog' ? 'Digital' : 'Analog'}
+                </button>
+                <div className="w-px h-6 bg-white/15 mx-1" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ nightTint: !settings.nightTint })}
+                  className={`h-11 px-4 rounded-md flex items-center gap-2 text-sm md:text-base font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    settings.nightTint
+                      ? 'bg-[#ff3b30] text-[#140202]'
+                      : 'text-[#f4f3ef]/90 hover:text-[#f4f3ef] hover:bg-white/10'
+                  }`}
+                >
+                  <Moon className="w-4 h-4" />
+                  {settings.nightTint ? 'Night Red On' : 'Night Red'}
+                </button>
+              </>
             )}
 
             {!showPhotographyMode && settings.mode !== 'standby' && (
@@ -842,6 +881,7 @@ export default function App() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Preferences Drawer */}
       <SettingsDrawer
